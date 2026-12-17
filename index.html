@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Financeiro | Select</title>
+<link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topo"><div><img src="logo.png" alt="Select Máquinas Agrícolas">
+  <div class="fim" id="menu" hidden><button class="bt leve" id="sair">Sair</button></div></div></header>
+<main>
+  <form class="cartao porta" id="entrada" hidden><h1>Financeiro</h1><label>Senha<input type="password" name="senha" autocomplete="current-password" required></label><p class="erro" role="alert"></p><button class="bt">Entrar</button></form>
+  <p class="aviso" id="falha" role="alert" hidden></p>
+  <div id="app" hidden style="display:grid;gap:28px">
+    <div class="filtros"><select id="mes" aria-label="Mês"></select><span class="mudo" id="nota"></span></div>
+    <section class="numeros" id="numeros" aria-label="Resumo do período"></section>
+    <section><div class="tit"><h2>Mês a mês</h2><button class="bt leve" id="tudo">Abrir todos os detalhes</button></div>
+      <div class="rolar"><table class="fin"><thead id="cab"></thead><tbody id="linhas"></tbody></table></div></section>
+  </div>
+</main>
+<script src="config.js"></script><script src="comum.js"></script>
+<script>
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+let D, senha, mes = 12, rolarAte, abertos = new Set();
+const num = v => Math.abs(v) < .005 ? "-" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const linha = id => (D.linhas.find(l => l.id === id) || { valores: Array(13).fill(0) }).valores;
+
+/** Cada título ou tipo guarda os itens que vêm abaixo dele. */
+function grupos() {
+  let g = null; const r = [];
+  D.linhas.forEach(l => {
+    if (/^CLASSIFICAR/.test(l.id) && l.valores.every(v => Math.abs(v) < .005)) return;
+    const item = !l.id && !/^Despesas pagas por/.test(l.nome) || /^CLASSIFICAR/.test(l.id);
+    if (item && g) g.itens.push(l); else { const n = { ...l, itens: [] }; r.push(n); g = /^(SALDO|ACUMULADO|PENDENTES)/.test(l.id) || !l.id ? null : n; }
+  });
+  return r;
+}
+function desenhar() {
+  const cel = (v, i) => `<td class="n ${i === mes ? "mes" : ""} ${v < -.005 ? "neg" : ""}">${num(v)}</td>`;
+  $("#cab").innerHTML = `<tr><th>Valores em R$</th>${[...MESES.map(m => m.slice(0, 3)), "Total"].map(m => `<th class="n">${m}</th>`).join("")}</tr>`;
+  $("#linhas").innerHTML = grupos().map(g => {
+    const k = g.id || g.nome, ab = abertos.has(k), classe = /^SALDO/.test(g.id) ? "saldo" : /^(TIPO:|PENDENTES|ACUMULADO)/.test(g.id) || !g.id ? "" : "forte";
+    const itens = g.itens.filter(i => i.valores.some(v => Math.abs(v) >= .005));
+    const nome = itens.length ? `<button type="button" data-k="${esc(k)}" aria-expanded="${ab}">${esc(g.nome)}</button>` : esc(g.nome);
+    return `<tr class="${classe}"><th scope="row">${nome}</th>${g.valores.map(cel).join("")}</tr>` + itens.map(i => `<tr class="sub ${ab ? "vis" : ""}"><th scope="row">${esc(i.nome)}</th>${i.valores.map(cel).join("")}</tr>`).join("");
+  }).join("");
+  $("#tudo").hidden = !$("#linhas [data-k]"); $("#tudo").textContent = abertos.size ? "Fechar os detalhes" : "Abrir todos os detalhes";
+  const cx = $(".rolar"), th = $("#cab tr").children[mes + 1], fixa = $("#cab tr").children[0].offsetWidth;
+  if (rolarAte !== mes) { cx.scrollLeft = Math.max(0, th.offsetLeft + th.offsetWidth - cx.clientWidth + 12, 0); if (th.offsetLeft - cx.scrollLeft < fixa) cx.scrollLeft = th.offsetLeft - fixa; rolarAte = mes; }
+  const R = linha("RECEITAS")[mes], P = linha("RECEITAS_PECAS")[mes], dm = linha("DESPESAS")[mes], dp = linha("PECAS")[mes];
+  $("#numeros").innerHTML = [["Receitas", R + P], ["Despesas", dm + dp], ["Saldo máquinas", linha("SALDO_MAQUINAS")[mes]], ["Saldo peças", linha("SALDO_PECAS")[mes]], ["Saldo final", linha("SALDO_FINAL")[mes]]]
+    .map(([a, v]) => `<div><span>${a}</span><b class="${v < -.5 ? "neg" : ""}">${reais(v)}</b></div>`).join("");
+  const pend = linha("PENDENTES")[mes] + linha("PENDENTES_PECAS")[mes];
+  $("#nota").textContent = pend > .005 ? `Receitas pendentes no período: ${reais(pend)}, fora do saldo.` : "";
+}
+async function abrir(s) {
+  D = await api("financeiro", { senha: s }); guardar.por("select-financeiro", s, sessionStorage);
+  if (!senha) { const h = new Date(); mes = h.getFullYear() === Number(D.ano) ? h.getMonth() : 12; }
+  senha = s; $("#entrada").hidden = true; $("#menu").hidden = false;
+  $("#falha").hidden = !D.aviso; $("#falha").textContent = D.aviso; $("#app").hidden = !!D.aviso;
+  if (D.aviso) return;
+  $("#mes").innerHTML = `<option value="12">Ano de ${esc(D.ano)}</option>` + MESES.map((m, i) => `<option value="${i}">${m} de ${esc(D.ano)}</option>`).join(""); $("#mes").value = mes;
+  desenhar();
+}
+$("#mes").onchange = e => { mes = Number(e.target.value); desenhar(); };
+$("#linhas").onclick = e => { const k = e.target.dataset.k; if (!k) return; abertos.has(k) ? abertos.delete(k) : abertos.add(k); desenhar(); [...document.querySelectorAll("#linhas [data-k]")].find(b => b.dataset.k === k)?.focus(); };
+$("#tudo").onclick = () => { abertos = abertos.size ? new Set() : new Set([...document.querySelectorAll("#linhas [data-k]")].map(b => b.dataset.k)); desenhar(); };
+/** Os dados são relidos ao voltar para a página e a cada 10 minutos. */
+let lido = Date.now();
+async function reler() {
+  if (document.hidden || !senha || Date.now() - lido < 60000) return;
+  lido = Date.now();
+  try { await abrir(senha); } catch (x) { $("#falha").textContent = x.message; $("#falha").hidden = false; }
+}
+document.addEventListener("visibilitychange", reler); setInterval(reler, 600000);
+$("#sair").onclick = () => { guardar.por("select-financeiro", null, sessionStorage); location.reload(); };
+$("#entrada").addEventListener("submit", async e => { e.preventDefault(); const f = e.target, b = $("button", f), m = $(".erro", f); b.disabled = true; m.textContent = ""; try { await abrir(f.senha.value); } catch (x) { m.textContent = x.message; } b.disabled = false; });
+(async () => {
+  const s = guardar.ler("select-financeiro", sessionStorage);
+  if (s) try { return await abrir(s); } catch { guardar.por("select-financeiro", null, sessionStorage); }
+  $("#entrada").hidden = false;
+})();
+</script>
+</body></html>
