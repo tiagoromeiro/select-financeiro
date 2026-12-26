@@ -21,7 +21,7 @@
       <div class="rolar"><table class="fin"><thead id="cab"></thead><tbody id="linhas"></tbody></table></div></section>
     <div id="vger" hidden style="display:grid;gap:28px">
       <section class="cartao viz"><div class="tit"><h2 id="gtit"></h2><div class="legv"><span style="--c:var(--rec)">Receitas</span><span style="--c:var(--desp)">Despesas</span></div></div>
-        <div class="cg" id="cg"></div><div class="cx" id="cx"></div><p class="mudo" style="margin-top:10px">Embaixo de cada mês: máquinas vendidas. Toque num mês para ver o detalhe.</p></section>
+        <div class="cg" id="cg"></div><div class="cx" id="cx"></div></section>
       <section><div class="tit"><h2>Resultado por mês</h2></div><div class="rolar"><table class="ger"><thead><tr><th>Mês</th><th class="n">Máquinas</th><th class="n">Receitas</th><th class="n">Despesas</th><th class="n">Saldo</th></tr></thead><tbody id="gl"></tbody></table></div></section>
       <section><div class="tit"><h2 id="vtit"></h2></div><div class="rolar"><table class="ativ"><thead><tr><th>Data venda</th><th>Comprador</th><th>Máquina</th><th>Origem</th><th class="n">Valor na conta</th></tr></thead><tbody id="vl"></tbody></table></div></section>
     </div>
@@ -31,7 +31,7 @@
 <script>
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 let D, senha, mes = 12, rolarAte, abertos = new Set(), aba = "mes";
-const num = v => Math.abs(v) < .005 ? "-" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = v => Math.abs(v) < .5 ? "-" : v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 const linha = id => (D.linhas.find(l => l.id === id) || { valores: Array(13).fill(0) }).valores;
 
 /** Cada título ou tipo guarda os itens que vêm abaixo dele. */
