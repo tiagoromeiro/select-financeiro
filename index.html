@@ -6,7 +6,7 @@
 <link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
 <header class="topo"><div><img src="logo.png" alt="Select Máquinas Agrícolas">
@@ -15,16 +15,22 @@
   <form class="cartao porta" id="entrada" hidden><h1>Financeiro</h1><label>Senha<input type="password" name="senha" autocomplete="current-password" required></label><p class="erro" role="alert"></p><button class="bt">Entrar</button></form>
   <p class="aviso" id="falha" role="alert" hidden></p>
   <div id="app" hidden style="display:grid;gap:28px">
-    <div class="filtros"><select id="mes" aria-label="Mês"></select><span class="mudo" id="nota"></span></div>
+    <div class="filtros"><div class="seg" id="abas"><button data-a="mes" aria-pressed="true">Mês a mês</button><button data-a="ger" aria-pressed="false">Gerencial</button></div><select id="mes" aria-label="Mês"></select></div>
     <section class="numeros" id="numeros" aria-label="Resumo do período"></section>
-    <section><div class="tit"><h2>Mês a mês</h2><button class="bt leve" id="tudo">Abrir todos os detalhes</button></div>
+    <section id="vmes"><div class="tit"><h2>Mês a mês</h2><button class="bt leve" id="tudo">Abrir todos os detalhes</button></div>
       <div class="rolar"><table class="fin"><thead id="cab"></thead><tbody id="linhas"></tbody></table></div></section>
+    <div id="vger" hidden style="display:grid;gap:28px">
+      <section class="cartao viz"><div class="tit"><h2 id="gtit"></h2><div class="legv"><span style="--c:var(--rec)">Receitas</span><span style="--c:var(--desp)">Despesas</span></div></div>
+        <div class="cg" id="cg"></div><div class="cx" id="cx"></div><p class="mudo" style="margin-top:10px">Embaixo de cada mês: máquinas vendidas. Toque num mês para ver o detalhe.</p></section>
+      <section><div class="tit"><h2>Resultado por mês</h2></div><div class="rolar"><table class="ger"><thead><tr><th>Mês</th><th class="n">Máquinas</th><th class="n">Receitas</th><th class="n">Despesas</th><th class="n">Saldo</th></tr></thead><tbody id="gl"></tbody></table></div></section>
+      <section><div class="tit"><h2 id="vtit"></h2></div><div class="rolar"><table class="ativ"><thead><tr><th>Data venda</th><th>Comprador</th><th>Máquina</th><th>Origem</th><th class="n">Valor na conta</th></tr></thead><tbody id="vl"></tbody></table></div></section>
+    </div>
   </div>
 </main>
-<script src="config.js"></script><script src="comum.js"></script>
+<script src="config.js"></script><script src="comum.js?v=2"></script>
 <script>
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-let D, senha, mes = 12, rolarAte, abertos = new Set();
+let D, senha, mes = 12, rolarAte, abertos = new Set(), aba = "mes";
 const num = v => Math.abs(v) < .005 ? "-" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const linha = id => (D.linhas.find(l => l.id === id) || { valores: Array(13).fill(0) }).valores;
 
@@ -39,6 +45,8 @@ function grupos() {
   return r;
 }
 function desenhar() {
+  $("#vmes").hidden = aba !== "mes"; $("#vger").hidden = aba !== "ger";
+  if (aba === "ger") return gerencial();
   const cel = (v, i) => `<td class="n ${i === mes ? "mes" : ""} ${v < -.005 ? "neg" : ""}">${num(v)}</td>`;
   $("#cab").innerHTML = `<tr><th>Valores em R$</th>${[...MESES.map(m => m.slice(0, 3)), "Total"].map(m => `<th class="n">${m}</th>`).join("")}</tr>`;
   $("#linhas").innerHTML = grupos().map(g => {
@@ -53,9 +61,34 @@ function desenhar() {
   const R = linha("RECEITAS")[mes], P = linha("RECEITAS_PECAS")[mes], dm = linha("DESPESAS")[mes], dp = linha("PECAS")[mes];
   $("#numeros").innerHTML = [["Receitas", R + P], ["Despesas", dm + dp], ["Saldo máquinas", linha("SALDO_MAQUINAS")[mes]], ["Saldo peças", linha("SALDO_PECAS")[mes]], ["Saldo final", linha("SALDO_FINAL")[mes]]]
     .map(([a, v]) => `<div><span>${a}</span><b class="${v < -.5 ? "neg" : ""}">${reais(v)}</b></div>`).join("");
-  const pend = linha("PENDENTES")[mes] + linha("PENDENTES_PECAS")[mes];
-  $("#nota").textContent = pend > .005 ? `Receitas pendentes no período: ${reais(pend)}, fora do saldo.` : "";
 }
+/** Visão gerencial: máquinas vendidas, receitas, despesas e saldo, mês a mês. */
+const rec = i => linha("RECEITAS")[i] + linha("RECEITAS_PECAS")[i], desp = i => linha("DESPESAS")[i] + linha("PECAS")[i];
+const maq = i => (D.vendas || []).filter(v => i === 12 || v.mes === i).length;
+function gerencial() {
+  const M = [...Array(12).keys()], max = Math.max(1, ...M.map(i => Math.max(rec(i), desp(i)))), per = mes === 12 ? `${D.ano}` : `${MESES[mes]} de ${D.ano}`;
+  $("#numeros").innerHTML = [["Máquinas vendidas", String(maq(mes))], ["Receitas", reais(rec(mes))], ["Despesas", reais(desp(mes))], ["Saldo", reais(linha("SALDO_FINAL")[mes]), linha("SALDO_FINAL")[mes] < -.5]]
+    .map(([a, v, neg]) => `<div><span>${a}</span><b class="${neg ? "neg" : ""}">${v}</b></div>`).join("");
+  $("#gtit").textContent = `Receitas e despesas em ${D.ano}`;
+  $("#cg").innerHTML = M.map(i => `<button type="button" class="m ${i === mes ? "sel" : ""}" data-m="${i}" aria-label="${MESES[i]}: receitas ${reais(rec(i))}, despesas ${reais(desp(i))}, ${maq(i)} máquinas"><i class="r" style="height:${Math.max(0, rec(i)) / max * 100}%"></i><i class="d" style="height:${Math.max(0, desp(i)) / max * 100}%"></i></button>`).join("") + '<div class="dica" id="dica" hidden></div>';
+  $("#cx").innerHTML = M.map(i => `<span>${MESES[i].slice(0, 3)}<b>${maq(i)}</b></span>`).join("");
+  const lin = i => `<tr class="${i === mes ? "sel" : ""} ${i === 12 ? "tot" : ""}"><td>${i === 12 ? "Total do ano" : MESES[i]}</td><td class="n">${maq(i)}</td><td class="n">${num(rec(i))}</td><td class="n">${num(desp(i))}</td><td class="n ${linha("SALDO_FINAL")[i] < -.005 ? "neg" : ""}">${num(linha("SALDO_FINAL")[i])}</td></tr>`;
+  $("#gl").innerHTML = M.map(lin).join("") + lin(12);
+  const vs = (D.vendas || []).filter(v => mes === 12 || v.mes === mes).sort((a, b) => b.data.localeCompare(a.data));
+  $("#vtit").textContent = `Máquinas vendidas: ${per}`;
+  $("#vl").innerHTML = vs.map(v => `<tr><td class="nb">${br(v.data)}</td><td><b>${esc(v.comprador)}</b></td><td>${esc(v.maquina)}</td><td>${esc(v.origem)}</td><td class="n">${reais(v.valor)}</td></tr>`).join("") || '<tr><td colspan="5" class="vazio">Nenhuma venda de máquina neste período.</td></tr>';
+}
+function dica(b) {
+  const d = $("#dica"); if (!b) { d.hidden = true; return; }
+  const i = Number(b.dataset.m), cg = $("#cg").getBoundingClientRect(), r = b.getBoundingClientRect();
+  d.innerHTML = `<b>${MESES[i]}</b><br>Receitas ${reais(rec(i))}<br>Despesas ${reais(desp(i))}<br>${maq(i)} ${maq(i) === 1 ? "máquina" : "máquinas"}`;
+  d.hidden = false; const w = d.offsetWidth, x = Math.min(Math.max(r.left - cg.left + r.width / 2, w / 2), cg.width - w / 2); d.style.left = x + "px";
+}
+$("#vger").addEventListener("pointerover", e => dica(e.target.closest("#cg .m")));
+$("#vger").addEventListener("pointerleave", () => dica(null));
+$("#vger").addEventListener("focusin", e => dica(e.target.closest("#cg .m")));
+$("#vger").addEventListener("click", e => { const b = e.target.closest("#cg .m"); if (!b) return; mes = Number(b.dataset.m); $("#mes").value = mes; desenhar(); dica([...document.querySelectorAll("#cg .m")][mes]); });
+$("#abas").onclick = e => { const a = e.target.dataset.a; if (!a) return; aba = a; document.querySelectorAll("#abas button").forEach(b => b.setAttribute("aria-pressed", b === e.target)); desenhar(); };
 async function abrir(s) {
   D = await api("financeiro", { senha: s }); guardar.por("select-financeiro", s, sessionStorage);
   if (!senha) { const h = new Date(); mes = h.getFullYear() === Number(D.ano) ? h.getMonth() : 12; }
