@@ -10,9 +10,9 @@
 </head>
 <body>
 <header class="topo"><div><img src="logo.png" alt="Select Máquinas Agrícolas">
-  <div class="fim" id="menu" hidden><button class="bt leve" id="sair">Sair</button></div></div></header>
+</div></header>
 <main>
-  <form class="cartao porta" id="entrada" hidden><h1>Financeiro</h1><label>Senha<input type="password" name="senha" autocomplete="current-password" required></label><p class="erro" role="alert"></p><button class="bt">Entrar</button></form>
+  <p class="mudo" id="carregando">Carregando...</p>
   <p class="aviso" id="falha" role="alert" hidden></p>
   <div id="app" hidden style="display:grid;gap:28px">
     <div class="filtros"><div class="seg" id="abas"><button data-a="mes" aria-pressed="true">Mês a mês</button><button data-a="ger" aria-pressed="false">Gerencial</button></div><select id="mes" aria-label="Mês"></select></div>
@@ -30,7 +30,7 @@
 <script src="config.js"></script><script src="comum.js?v=2"></script>
 <script>
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-let D, senha, mes = 12, rolarAte, abertos = new Set(), aba = "mes";
+let D, lido0 = false, mes = 12, rolarAte, abertos = new Set(), aba = "mes";
 const num = v => Math.abs(v) < .5 ? "-" : v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 const linha = id => (D.linhas.find(l => l.id === id) || { valores: Array(13).fill(0) }).valores;
 
@@ -89,10 +89,10 @@ $("#vger").addEventListener("pointerleave", () => dica(null));
 $("#vger").addEventListener("focusin", e => dica(e.target.closest("#cg .m")));
 $("#vger").addEventListener("click", e => { const b = e.target.closest("#cg .m"); if (!b) return; mes = Number(b.dataset.m); $("#mes").value = mes; desenhar(); dica([...document.querySelectorAll("#cg .m")][mes]); });
 $("#abas").onclick = e => { const a = e.target.dataset.a; if (!a) return; aba = a; document.querySelectorAll("#abas button").forEach(b => b.setAttribute("aria-pressed", b === e.target)); desenhar(); };
-async function abrir(s) {
-  D = await api("financeiro", { senha: s }); guardar.por("select-financeiro", s, sessionStorage);
-  if (!senha) { const h = new Date(); mes = h.getFullYear() === Number(D.ano) ? h.getMonth() : 12; }
-  senha = s; $("#entrada").hidden = true; $("#menu").hidden = false;
+async function abrir() {
+  D = await api("financeiro");
+  if (!lido0) { const h = new Date(); mes = h.getFullYear() === Number(D.ano) ? h.getMonth() : 12; lido0 = true; }
+  $("#carregando").hidden = true;
   $("#falha").hidden = !D.aviso; $("#falha").textContent = D.aviso; $("#app").hidden = !!D.aviso;
   if (D.aviso) return;
   $("#mes").innerHTML = `<option value="12">Ano de ${esc(D.ano)}</option>` + MESES.map((m, i) => `<option value="${i}">${m} de ${esc(D.ano)}</option>`).join(""); $("#mes").value = mes;
@@ -104,17 +104,11 @@ $("#tudo").onclick = () => { abertos = abertos.size ? new Set() : new Set([...do
 /** Os dados são relidos ao voltar para a página e a cada 10 minutos. */
 let lido = Date.now();
 async function reler() {
-  if (document.hidden || !senha || Date.now() - lido < 60000) return;
+  if (document.hidden || !D || Date.now() - lido < 60000) return;
   lido = Date.now();
-  try { await abrir(senha); } catch (x) { $("#falha").textContent = x.message; $("#falha").hidden = false; }
+  try { await abrir(); } catch (x) { $("#falha").textContent = x.message; $("#falha").hidden = false; }
 }
 document.addEventListener("visibilitychange", reler); setInterval(reler, 600000);
-$("#sair").onclick = () => { guardar.por("select-financeiro", null, sessionStorage); location.reload(); };
-$("#entrada").addEventListener("submit", async e => { e.preventDefault(); const f = e.target, b = $("button", f), m = $(".erro", f); b.disabled = true; m.textContent = ""; try { await abrir(f.senha.value); } catch (x) { m.textContent = x.message; } b.disabled = false; });
-(async () => {
-  const s = guardar.ler("select-financeiro", sessionStorage);
-  if (s) try { return await abrir(s); } catch { guardar.por("select-financeiro", null, sessionStorage); }
-  $("#entrada").hidden = false;
-})();
+(async () => { try { await abrir(); } catch (x) { $("#carregando").hidden = true; $("#falha").textContent = x.message; $("#falha").hidden = false; } })();
 </script>
 </body></html>
