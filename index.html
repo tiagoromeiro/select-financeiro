@@ -15,7 +15,7 @@
   <p class="mudo" id="carregando">Carregando...</p>
   <p class="aviso" id="falha" role="alert" hidden></p>
   <div id="app" hidden style="display:grid;gap:28px">
-    <div class="filtros"><div class="seg" id="abas"><button data-a="mes" aria-pressed="true">Mês a mês</button><button data-a="ger" aria-pressed="false">Gerencial</button></div><select id="mes" aria-label="Mês"></select></div>
+    <div class="filtros"><div class="seg" id="abas"><button data-a="ger" aria-pressed="true">Gerencial</button><button data-a="mes" aria-pressed="false">Mês a mês</button></div><select id="mes" aria-label="Mês"></select></div>
     <section class="numeros" id="numeros" aria-label="Resumo do período"></section>
     <section id="vmes"><div class="tit"><h2>Mês a mês</h2><button class="bt leve" id="tudo">Abrir todos os detalhes</button></div>
       <div class="rolar"><table class="fin"><thead id="cab"></thead><tbody id="linhas"></tbody></table></div></section>
@@ -30,7 +30,7 @@
 <script src="config.js"></script><script src="comum.js?v=2"></script>
 <script>
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-let D, lido0 = false, mes = 12, rolarAte, abertos = new Set(), aba = "mes";
+let D, lido0 = false, mes = 12, rolarAte, abertos = new Set(), aba = "ger";
 const num = v => Math.abs(v) < .5 ? "-" : v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 const linha = id => (D.linhas.find(l => l.id === id) || { valores: Array(13).fill(0) }).valores;
 
